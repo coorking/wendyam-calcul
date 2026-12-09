@@ -3,7 +3,7 @@
 
   const STORAGE_KEY = "wendyam-recus-v1";
   const makeId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-  const makePerson = () => ({ id: makeId(), name: "", phone: "", order: "", amount: "" });
+  const makePerson = () => ({ id: makeId(), name: "", phone: "", order: "", orderFee: "", amount: "" });
   const state = { receiptMode: "individual", selectedPersonId: "", people: [makePerson()] };
   const $ = id => document.getElementById(id);
   const el = {
@@ -30,6 +30,7 @@
         state.people = saved.people.slice(0, 60).map(person => ({
           id: String(person.id || makeId()), name: String(person.name || ""),
           phone: String(person.phone || ""), order: String(person.order || ""),
+          orderFee: String(person.orderFee == null ? "" : person.orderFee),
           amount: String(person.amount || "")
         }));
       }
@@ -46,7 +47,7 @@
     labelSpan.textContent = labelText;
     const input = document.createElement("input");
     input.type = type || "text";
-    input.inputMode = key === "amount" ? "decimal" : key === "phone" ? "tel" : "text";
+    input.inputMode = key === "amount" || key === "orderFee" ? "decimal" : key === "phone" ? "tel" : "text";
     input.autocomplete = key === "phone" ? "tel" : "off";
     input.placeholder = placeholder;
     input.value = person[key];
@@ -81,6 +82,7 @@
         makeField(person, "name", "Nom", "Ex. Awa", "text"),
         makeField(person, "phone", "Numéro WhatsApp", "Ex. +226 70 00 00 00", "tel"),
         makeField(person, "order", "Commande / article", "Ex. chaussures", "text", "field-order"),
+        makeField(person, "orderFee", "Frais de commande (FCFA)", "0 si aucun", "text"),
         makeField(person, "amount", "Frais de transport (FCFA)", "Ex. 15 000", "text")
       );
       card.append(heading, fields);
@@ -93,36 +95,46 @@
     const amount = parseAmount(person.amount);
     if (amount == null) return "Saisis le montant du transport.";
     if (!Number.isFinite(amount)) return "Vérifie le montant du transport.";
+    const orderFee = parseAmount(person.orderFee);
+    if (orderFee != null && !Number.isFinite(orderFee)) return "Vérifie les frais de commande.";
     return "";
   }
+  function receiptPerson(person) {
+    return { ...person, orderFee: parseAmount(person.orderFee) || 0, amount: parseAmount(person.amount) };
+  }
+  function personTotal(person) { return person.orderFee + person.amount; }
   function currentReceipt() {
     if (state.receiptMode === "individual") {
       const person = personById(state.selectedPersonId);
       const error = validationError(person);
-      return error ? { error } : { mode: "individual", people: [{ ...person, amount: parseAmount(person.amount) }] };
+      return error ? { error } : { mode: "individual", people: [receiptPerson(person)] };
     }
     for (const person of state.people) {
       const error = validationError(person);
-      if (error) return { error: "Complète le nom et le montant de chaque personne." };
+      if (error) return { error: "Vérifie le nom et les frais de chaque personne." };
     }
-    return { mode: "group", people: state.people.map(person => ({ ...person, amount: parseAmount(person.amount) })) };
+    return { mode: "group", people: state.people.map(receiptPerson) };
   }
   function receiptText(receipt) {
     if (receipt.mode === "individual") {
       const person = receipt.people[0];
       return [
-        "REÇU DE TRANSPORT - WENDYAM IMPORT EXPORT",
+        "REÇU - WENDYAM IMPORT EXPORT",
         "Bonjour " + person.name + ",",
         "Commande : " + (person.order || "Non précisée"),
-        "Frais de transport à payer : " + formatMoney(person.amount),
+        "Frais de commande : " + formatMoney(person.orderFee),
+        "Frais de transport : " + formatMoney(person.amount),
+        "TOTAL À PAYER : " + formatMoney(personTotal(person)),
         "Merci pour votre confiance."
       ].join("\n");
     }
     const lines = ["REÇU DE GROUPE - WENDYAM IMPORT EXPORT", ""];
     receipt.people.forEach(person => {
-      lines.push(person.name + " - " + (person.order || "Commande non précisée") + " - " + formatMoney(person.amount));
+      lines.push(person.name + " - " + (person.order || "Commande non précisée") +
+        " - commande " + formatMoney(person.orderFee) + " - transport " + formatMoney(person.amount) +
+        " - total " + formatMoney(personTotal(person)));
     });
-    lines.push("", "Total du groupe : " + formatMoney(receipt.people.reduce((sum, person) => sum + person.amount, 0)));
+    lines.push("", "Total du groupe : " + formatMoney(receipt.people.reduce((sum, person) => sum + personTotal(person), 0)));
     return lines.join("\n");
   }
   function renderPicker() {
@@ -228,12 +240,17 @@
       pdfText(commands, 58, 651, 14, clippedText(person.name, 46), "F2", palette.ink);
       pdfText(commands, 58, 630, 9, "Téléphone : " + (person.phone || "Non renseigné"), "F1", palette.muted);
       pdfText(commands, 58, 609, 9, "Commande : " + clippedText(person.order || "Non précisée", 65), "F1", palette.muted);
-      pdfText(commands, 42, 548, 10, "Frais de transport à payer", "F2", palette.ink);
-      pdfRect(commands, 42, 473, 511, 57, [0.92,0.96,0.93]);
-      pdfText(commands, 58, 495, 11, "TOTAL À PAYER", "F2", palette.green);
-      const amount = formatMoney(person.amount);
-      pdfText(commands, 535 - estimatedPdfWidth(amount, 17), 492, 17, amount, "F2", palette.green);
-      pdfText(commands, 42, 450, 8.5, "Montant de transport saisi manuellement.", "F1", palette.muted);
+      pdfText(commands, 58, 564, 9, "Frais de commande", "F1", palette.ink);
+      const orderFee = formatMoney(person.orderFee);
+      pdfText(commands, 535 - estimatedPdfWidth(orderFee, 9), 564, 9, orderFee, "F1", palette.ink);
+      pdfText(commands, 58, 542, 9, "Frais de transport", "F1", palette.ink);
+      const transport = formatMoney(person.amount);
+      pdfText(commands, 535 - estimatedPdfWidth(transport, 9), 542, 9, transport, "F1", palette.ink);
+      pdfLine(commands, 42, 520, 553, 520, [0.86,0.89,0.87], 0.7);
+      pdfRect(commands, 42, 445, 511, 57, [0.92,0.96,0.93]);
+      pdfText(commands, 58, 467, 11, "TOTAL À PAYER", "F2", palette.green);
+      const amount = formatMoney(personTotal(person));
+      pdfText(commands, 535 - estimatedPdfWidth(amount, 17), 464, 17, amount, "F2", palette.green);
       pageFooter(commands, 0, 1, date, palette);
       pages.push(commands.join("\n"));
       return pages;
@@ -241,17 +258,17 @@
 
     const pageSize = 12;
     const pageCount = Math.ceil(receipt.people.length / pageSize);
-    const groupTotal = receipt.people.reduce((sum, person) => sum + person.amount, 0);
+    const groupTotal = receipt.people.reduce((sum, person) => sum + personTotal(person), 0);
     for (let pageIndex = 0; pageIndex < pageCount; pageIndex++) {
       const commands = [];
       pageHeader(commands, "Reçu de groupe", receipt.people.length + " personnes - " + date, palette);
-      const tableTop = 686, headerHeight = 30, rowHeight = 31, x = 42;
-      const widths = [91,104,203,113];
-      const labels = ["Nom", "Téléphone", "Commande", "Transport dû"];
+      const tableTop = 686, headerHeight = 32, rowHeight = 31, x = 42;
+      const widths = [74,86,121,90,75,65];
+      const labels = ["Nom", "Téléphone", "Article", "Frais commande", "Transport", "Total"];
       pdfRect(commands, x, tableTop - headerHeight, 511, headerHeight, palette.green);
       let left = x;
       labels.forEach((label, index) => {
-        pdfText(commands, left + 6, tableTop - 19, 7.5, label, "F2", [1,1,1]);
+        pdfText(commands, left + 4, tableTop - 20, 6.3, label, "F2", [1,1,1]);
         left += widths[index];
       });
       const entries = receipt.people.slice(pageIndex * pageSize, (pageIndex + 1) * pageSize);
@@ -261,15 +278,17 @@
         if (rowIndex % 2 === 0) pdfRect(commands, x, rowBottom, 511, rowHeight, palette.pale);
         pdfLine(commands, x, rowBottom, x + 511, rowBottom, [0.86,0.89,0.87], 0.45);
         const values = [
-          clippedText(person.name, 17), clippedText(person.phone || "-", 20),
-          clippedText(person.order || "Non précisée", 35), formatMoney(person.amount)
+          clippedText(person.name, 14), clippedText(person.phone || "-", 16),
+          clippedText(person.order || "Non précisée", 22), formatMoney(person.orderFee),
+          formatMoney(person.amount), formatMoney(personTotal(person))
         ];
         let columnX = x;
         values.forEach((value, columnIndex) => {
-          const size = columnIndex === 3 ? 7.3 : 7.5;
-          const right = columnIndex === 3;
+          const moneyColumn = columnIndex >= 3;
+          const size = moneyColumn ? 6.3 : 7.2;
+          const right = moneyColumn;
           const textX = right ? columnX + widths[columnIndex] - estimatedPdfWidth(value, size) - 6 : columnX + 6;
-          pdfText(commands, textX, rowBottom + 11, size, value, columnIndex === 0 || right ? "F2" : "F1", right ? palette.green : palette.ink);
+          pdfText(commands, textX, rowBottom + 11, size, value, columnIndex === 0 || columnIndex === 5 ? "F2" : "F1", columnIndex === 5 ? palette.green : palette.ink);
           columnX += widths[columnIndex];
         });
       });
