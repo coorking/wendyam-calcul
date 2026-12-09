@@ -4,48 +4,66 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f7f8f7">
-  <meta name="description" content="Créez et partagez les reçus de transport Wendyam Import Export.">
-  <title>Wendyam Reçus</title>
+  <meta name="description" content="Créez les factures et reçus de Wendyam Import Export.">
+  <title>Wendyam Factures et reçus</title>
   <link rel="stylesheet" href="styles.css">
   <script src="assets/brand-assets.js" defer></script>
-  <script src="app.js?v=2" defer></script>
+  <script src="app.js?v=3" defer></script>
 </head>
 <body>
   <header class="site-header">
-    <a class="brand" href="./" aria-label="Wendyam Reçus, accueil">
+    <a class="brand" href="./" aria-label="Wendyam Factures et reçus, accueil">
       <img class="brand-logo" src="assets/logo-wendyam.jpg" alt="Wendyam Import Export">
       <span class="brand-divider" aria-hidden="true"></span>
-      <span class="brand-title">Wendyam <strong>Reçus</strong></span>
+      <span class="brand-title">Wendyam <strong>Factures &amp; reçus</strong></span>
     </a>
   </header>
 
   <main class="page-shell">
     <div class="page-heading">
-      <h1>Créer un reçu</h1>
-      <p>Saisis les informations, puis télécharge ou partage le reçu.</p>
+      <h1>Créer une facture ou un reçu</h1>
+      <p>Facture des articles à la commande, transport à l’arrivée, reçu après paiement.</p>
     </div>
 
-    <section class="receipt-form" aria-label="Création de reçus">
-      <div class="mode-switch" role="group" aria-label="Type de reçu">
+    <section class="receipt-form" aria-label="Création de factures et reçus">
+      <div class="mode-switch" role="group" aria-label="Format du document">
         <button class="mode-button selected" type="button" data-mode="individual" aria-pressed="true">Individuel</button>
         <button class="mode-button" type="button" data-mode="group" aria-pressed="false">Tout le groupe</button>
+      </div>
+
+      <div class="document-controls" aria-label="Document à créer">
+        <div class="document-option">
+          <span>Étape</span>
+          <div class="choice-row" role="group" aria-label="Étape de paiement">
+            <button class="choice-button stage-button selected" type="button" data-stage="articles" aria-pressed="true">Articles</button>
+            <button class="choice-button stage-button" type="button" data-stage="transport" aria-pressed="false">Transport</button>
+          </div>
+        </div>
+        <div class="document-option">
+          <span>Document</span>
+          <div class="choice-row" role="group" aria-label="Facture ou reçu">
+            <button class="choice-button document-button selected" type="button" data-document-type="invoice" aria-pressed="true">Facture</button>
+            <button class="choice-button document-button" type="button" data-document-type="receipt" aria-pressed="false">Reçu</button>
+          </div>
+        </div>
       </div>
 
       <div id="people-list" class="people-list"></div>
       <button id="add-person" class="add-person" type="button">+ Ajouter une personne</button>
 
       <label id="person-picker-wrap" class="field person-picker" hidden>
-        <span>Reçu pour</span>
-        <select id="person-picker" aria-label="Choisir la personne pour le reçu"></select>
+        <span>Document pour</span>
+        <select id="person-picker" aria-label="Choisir la personne pour le document"></select>
       </label>
 
       <p id="form-error" class="form-error" role="alert" hidden></p>
 
       <div class="actions">
-        <button id="pdf-download" class="button button-primary" type="button" disabled>Télécharger le reçu PDF</button>
+        <button id="pdf-download" class="button button-primary" type="button" disabled>Télécharger le PDF</button>
         <a id="whatsapp-share" class="button button-whatsapp is-disabled" href="#" target="_blank" rel="noopener noreferrer" aria-disabled="true">Partager sur WhatsApp</a>
       </div>
-      <p class="action-hint">Pour envoyer le PDF sur WhatsApp, télécharge-le puis joins-le au message.</p>
+      <p id="action-hint" class="action-hint">Saisis les montants pour continuer.</p>
+      <p class="action-hint">Pour envoyer un PDF sur WhatsApp, télécharge-le puis joins-le au message.</p>
       <button id="clear-form" class="clear-button" type="button">Effacer le formulaire</button>
       <p class="privacy-note">Les informations restent sur cet appareil.</p>
     </section>

@@ -33,6 +33,11 @@ h1 { margin: 0; font-size: clamp(26px, 5vw, 32px); line-height: 1.2; letter-spac
 .mode-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border: 1px solid var(--line); border-radius: 9px; background: #f4f6f4; }
 .mode-button { min-height: 42px; padding: 8px 12px; color: var(--muted); background: transparent; border: 0; border-radius: 6px; font-weight: 600; }
 .mode-button.selected { color: var(--green-dark); background: var(--surface); box-shadow: 0 1px 3px #14271b1a; }
+.document-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 16px; }
+.document-option { display: grid; gap: 6px; color: #394840; font-size: 12px; font-weight: 650; }
+.choice-row { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; padding: 4px; border: 1px solid var(--line); border-radius: 8px; background: #f4f6f4; }
+.choice-button { min-height: 37px; padding: 6px 9px; color: var(--muted); background: transparent; border: 0; border-radius: 5px; font-size: 13px; font-weight: 600; }
+.choice-button.selected { color: var(--green-dark); background: var(--surface); box-shadow: 0 1px 3px #14271b1a; }
 
 .people-list { display: grid; gap: 12px; margin-top: 18px; }
 .person-card { padding: 16px; border: 1px solid var(--line); border-radius: 9px; }
@@ -43,6 +48,11 @@ h1 { margin: 0; font-size: clamp(26px, 5vw, 32px); line-height: 1.2; letter-spac
 .person-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .field { display: grid; gap: 5px; min-width: 0; color: #394840; font-size: 12px; font-weight: 600; }
 .field-order { grid-column: 1 / -1; }
+.payment-status { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-top: 13px; padding-top: 11px; border-top: 1px solid var(--line); }
+.payment-title { color: var(--muted); font-size: 12px; font-weight: 600; }
+.payment-check { display: inline-flex; align-items: center; gap: 6px; color: #394840; font-size: 12px; }
+.payment-check input { width: 16px; height: 16px; accent-color: var(--green); }
+.payment-check input:disabled + span { color: #9aa39e; }
 .field input, .field select { width: 100%; min-width: 0; height: 43px; padding: 9px 11px; color: var(--ink); background: var(--surface); border: 1px solid #cfd9d2; border-radius: 7px; outline: none; font-size: 14px; font-weight: 400; }
 .field input::placeholder { color: #99a39e; }
 .field input:focus, .field select:focus { border-color: var(--green); box-shadow: 0 0 0 2px #176c5517; }
@@ -78,6 +88,7 @@ button:focus-visible, a:focus-visible, select:focus-visible { outline: 3px solid
   .page-heading { margin-bottom: 14px; }
   .page-heading p { font-size: 13px; }
   .receipt-form { padding: 15px; border-radius: 10px; }
+  .document-controls { grid-template-columns: 1fr; gap: 10px; }
   .person-card { padding: 13px; }
   .person-fields { grid-template-columns: 1fr; gap: 10px; }
   .field-order { grid-column: auto; }

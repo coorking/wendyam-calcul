@@ -3,13 +3,13 @@
 
   const STORAGE_KEY = "wendyam-recus-v1";
   const makeId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-  const makePerson = () => ({ id: makeId(), name: "", phone: "", order: "", orderFee: "", amount: "" });
-  const state = { receiptMode: "individual", selectedPersonId: "", people: [makePerson()] };
+  const makePerson = () => ({ id: makeId(), name: "", phone: "", order: "", articleAmount: "", transportAmount: "", articlePaid: false, transportPaid: false });
+  const state = { receiptMode: "individual", selectedPersonId: "", documentStage: "articles", documentType: "invoice", people: [makePerson()] };
   const $ = id => document.getElementById(id);
   const el = {
     people: $("people-list"), add: $("add-person"), pickerWrap: $("person-picker-wrap"),
     picker: $("person-picker"), error: $("form-error"), pdf: $("pdf-download"),
-    whatsapp: $("whatsapp-share"), clear: $("clear-form")
+    whatsapp: $("whatsapp-share"), clear: $("clear-form"), hint: $("action-hint")
   };
 
   function parseAmount(raw) {
@@ -26,12 +26,15 @@
       const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
       if (!saved || typeof saved !== "object") return;
       if (["individual", "group"].includes(saved.receiptMode)) state.receiptMode = saved.receiptMode;
+      if (["articles", "transport"].includes(saved.documentStage)) state.documentStage = saved.documentStage;
+      if (["invoice", "receipt"].includes(saved.documentType)) state.documentType = saved.documentType;
       if (Array.isArray(saved.people) && saved.people.length) {
         state.people = saved.people.slice(0, 60).map(person => ({
           id: String(person.id || makeId()), name: String(person.name || ""),
           phone: String(person.phone || ""), order: String(person.order || ""),
-          orderFee: String(person.orderFee == null ? "" : person.orderFee),
-          amount: String(person.amount || "")
+          articleAmount: String(person.articleAmount == null ? (person.orderFee == null ? "" : person.orderFee) : person.articleAmount),
+          transportAmount: String(person.transportAmount == null ? (person.amount == null ? "" : person.amount) : person.transportAmount),
+          articlePaid: Boolean(person.articlePaid), transportPaid: Boolean(person.transportPaid)
         }));
       }
       if (typeof saved.selectedPersonId === "string") state.selectedPersonId = saved.selectedPersonId;
@@ -47,7 +50,7 @@
     labelSpan.textContent = labelText;
     const input = document.createElement("input");
     input.type = type || "text";
-    input.inputMode = key === "amount" || key === "orderFee" ? "decimal" : key === "phone" ? "tel" : "text";
+    input.inputMode = key === "articleAmount" || key === "transportAmount" ? "decimal" : key === "phone" ? "tel" : "text";
     input.autocomplete = key === "phone" ? "tel" : "off";
     input.placeholder = placeholder;
     input.value = person[key];
@@ -82,59 +85,81 @@
         makeField(person, "name", "Nom", "Ex. Awa", "text"),
         makeField(person, "phone", "Numéro WhatsApp", "Ex. +226 70 00 00 00", "tel"),
         makeField(person, "order", "Commande / article", "Ex. chaussures", "text", "field-order"),
-        makeField(person, "orderFee", "Frais de commande (FCFA)", "0 si aucun", "text"),
-        makeField(person, "amount", "Frais de transport (FCFA)", "Ex. 15 000", "text")
+        makeField(person, "articleAmount", "Montant total des articles (FCFA)", "À payer à la commande", "text"),
+        makeField(person, "transportAmount", "Frais de transport (FCFA)", "À compléter à l’arrivée", "text")
       );
-      card.append(heading, fields);
+      const payments = document.createElement("div");
+      payments.className = "payment-status";
+      const paymentTitle = document.createElement("span");
+      paymentTitle.className = "payment-title";
+      paymentTitle.textContent = "Paiements reçus";
+      payments.append(paymentTitle,
+        makePaymentCheck(person, "articlePaid", "Articles payés", "articleAmount"),
+        makePaymentCheck(person, "transportPaid", "Transport payé", "transportAmount"));
+      card.append(heading, fields, payments);
       el.people.append(card);
     });
+  }
+  function makePaymentCheck(person, key, labelText, amountKey) {
+    const label = document.createElement("label");
+    label.className = "payment-check";
+    const input = document.createElement("input");
+    input.type = "checkbox";
+    input.checked = Boolean(person[key]);
+    input.disabled = parseAmount(person[amountKey]) == null || !Number.isFinite(parseAmount(person[amountKey]));
+    input.dataset.payment = key;
+    const text = document.createElement("span");
+    text.textContent = labelText;
+    label.append(input, text);
+    return label;
   }
   function personById(id) { return state.people.find(person => person.id === id) || state.people[0]; }
   function validationError(person) {
     if (!person.name.trim()) return "Saisis le nom de chaque personne.";
-    const amount = parseAmount(person.amount);
-    if (amount == null) return "Saisis le montant du transport.";
-    if (!Number.isFinite(amount)) return "Vérifie le montant du transport.";
-    const orderFee = parseAmount(person.orderFee);
-    if (orderFee != null && !Number.isFinite(orderFee)) return "Vérifie les frais de commande.";
+    const amountKey = state.documentStage === "articles" ? "articleAmount" : "transportAmount";
+    const amount = parseAmount(person[amountKey]);
+    if (amount == null) return state.documentStage === "articles" ? "Saisis le montant total des articles." : "Saisis les frais de transport.";
+    if (!Number.isFinite(amount)) return state.documentStage === "articles" ? "Vérifie le montant des articles." : "Vérifie les frais de transport.";
+    const paidKey = state.documentStage === "articles" ? "articlePaid" : "transportPaid";
+    if (state.documentType === "receipt" && !person[paidKey]) return state.documentStage === "articles" ? "Coche « Articles payés » avant de créer le reçu." : "Coche « Transport payé » avant de créer le reçu.";
     return "";
   }
-  function receiptPerson(person) {
-    return { ...person, orderFee: parseAmount(person.orderFee) || 0, amount: parseAmount(person.amount) };
+  function documentPerson(person) {
+    const amountKey = state.documentStage === "articles" ? "articleAmount" : "transportAmount";
+    return { ...person, amount: parseAmount(person[amountKey]) };
   }
-  function personTotal(person) { return person.orderFee + person.amount; }
-  function currentReceipt() {
+  function currentDocument() {
+    const people = state.receiptMode === "individual" ? [personById(state.selectedPersonId)] : state.people;
+    for (const person of people) {
+      const error = validationError(person);
+      if (error) return { error: state.receiptMode === "individual" ? error : "Vérifie les informations et les paiements de chaque personne." };
+    }
     if (state.receiptMode === "individual") {
-      const person = personById(state.selectedPersonId);
-      const error = validationError(person);
-      return error ? { error } : { mode: "individual", people: [receiptPerson(person)] };
+      return { mode: "individual", stage: state.documentStage, type: state.documentType, people: people.map(documentPerson) };
     }
-    for (const person of state.people) {
-      const error = validationError(person);
-      if (error) return { error: "Vérifie le nom et les frais de chaque personne." };
-    }
-    return { mode: "group", people: state.people.map(receiptPerson) };
+    return { mode: "group", stage: state.documentStage, type: state.documentType, people: people.map(documentPerson) };
   }
-  function receiptText(receipt) {
-    if (receipt.mode === "individual") {
-      const person = receipt.people[0];
+  function documentLabel(stage, type) {
+    return (type === "invoice" ? "Facture" : "Reçu") + (stage === "articles" ? " des articles" : " du transport");
+  }
+  function stageAmountLabel(stage) { return stage === "articles" ? "Montant total des articles" : "Frais de transport"; }
+  function documentText(doc) {
+    const head = documentLabel(doc.stage, doc.type).toLocaleUpperCase("fr-FR") + " - WENDYAM IMPORT EXPORT";
+    if (doc.mode === "individual") {
+      const person = doc.people[0], amountLabel = stageAmountLabel(doc.stage);
       return [
-        "REÇU - WENDYAM IMPORT EXPORT",
+        head,
         "Bonjour " + person.name + ",",
         "Commande : " + (person.order || "Non précisée"),
-        "Frais de commande : " + formatMoney(person.orderFee),
-        "Frais de transport : " + formatMoney(person.amount),
-        "TOTAL À PAYER : " + formatMoney(personTotal(person)),
-        "Merci pour votre confiance."
+        amountLabel + " : " + formatMoney(person.amount),
+        doc.type === "receipt" ? "Paiement reçu. Merci pour votre confiance." : "Montant à régler pour cette étape."
       ].join("\n");
     }
-    const lines = ["REÇU DE GROUPE - WENDYAM IMPORT EXPORT", ""];
-    receipt.people.forEach(person => {
-      lines.push(person.name + " - " + (person.order || "Commande non précisée") +
-        " - commande " + formatMoney(person.orderFee) + " - transport " + formatMoney(person.amount) +
-        " - total " + formatMoney(personTotal(person)));
+    const lines = [head, ""];
+    doc.people.forEach(person => {
+      lines.push(person.name + " - " + (person.order || "Commande non précisée") + " - " + formatMoney(person.amount));
     });
-    lines.push("", "Total du groupe : " + formatMoney(receipt.people.reduce((sum, person) => sum + personTotal(person), 0)));
+    lines.push("", "Total du groupe : " + formatMoney(doc.people.reduce((sum, person) => sum + person.amount, 0)));
     return lines.join("\n");
   }
   function renderPicker() {
@@ -150,17 +175,20 @@
     el.pickerWrap.hidden = state.receiptMode !== "individual" || state.people.length < 2;
   }
   function renderActions() {
-    const receipt = currentReceipt();
-    const valid = !receipt.error;
+    const doc = currentDocument();
+    const valid = !doc.error;
+    const title = documentLabel(state.documentStage, state.documentType);
+    const lowerTitle = title.toLocaleLowerCase("fr-FR");
     el.pdf.disabled = !valid;
-    el.pdf.textContent = state.receiptMode === "group" ? "Télécharger le PDF du groupe" : "Télécharger le reçu PDF";
+    el.pdf.textContent = state.receiptMode === "group" ? "Télécharger la " + lowerTitle + " du groupe" : "Télécharger la " + lowerTitle + " en PDF";
     el.whatsapp.textContent = state.receiptMode === "group" ? "Partager le groupe sur WhatsApp" : "Partager sur WhatsApp";
     el.whatsapp.classList.toggle("is-disabled", !valid);
     el.whatsapp.setAttribute("aria-disabled", String(!valid));
+    el.hint.textContent = valid ? "Télécharge le PDF ou partage le récapitulatif sur WhatsApp." : doc.error;
     if (valid) {
-      const person = receipt.mode === "individual" ? receipt.people[0] : null;
+      const person = doc.mode === "individual" ? doc.people[0] : null;
       const digits = person ? person.phone.replace(/\D/g, "") : "";
-      el.whatsapp.href = "https://wa.me/" + digits + "?text=" + encodeURIComponent(receiptText(receipt));
+      el.whatsapp.href = "https://wa.me/" + digits + "?text=" + encodeURIComponent(documentText(doc));
     } else {
       el.whatsapp.href = "#";
     }
@@ -168,6 +196,16 @@
   function render() {
     document.querySelectorAll(".mode-button").forEach(button => {
       const selected = button.dataset.mode === state.receiptMode;
+      button.classList.toggle("selected", selected);
+      button.setAttribute("aria-pressed", String(selected));
+    });
+    document.querySelectorAll(".stage-button").forEach(button => {
+      const selected = button.dataset.stage === state.documentStage;
+      button.classList.toggle("selected", selected);
+      button.setAttribute("aria-pressed", String(selected));
+    });
+    document.querySelectorAll(".document-button").forEach(button => {
+      const selected = button.dataset.documentType === state.documentType;
       button.classList.toggle("selected", selected);
       button.setAttribute("aria-pressed", String(selected));
     });
@@ -222,73 +260,66 @@
     pdfLine(commands, 42, 722, 553, 722, palette.green, 1.2);
     drawBrandImages(commands);
   }
-  function pageFooter(commands, pageIndex, pageCount, date, palette) {
+  function pageFooter(commands, pageIndex, pageCount, date, palette, type) {
     pdfText(commands, 42, 66, 8, "Cachet Wendyam Import Export", "F2", palette.green);
     pdfLine(commands, 42, 39, 553, 39, [0.86,0.89,0.87], 0.6);
-    pdfText(commands, 42, 23, 7.5, "WENDYAM IMPORT EXPORT - Reçu établi le " + date, "F2", palette.muted);
+    pdfText(commands, 42, 23, 7.5, "WENDYAM IMPORT EXPORT - " + (type === "invoice" ? "Facture établie" : "Reçu établi") + " le " + date, "F2", palette.muted);
     pdfText(commands, 520, 23, 7.5, (pageIndex + 1) + " / " + pageCount, "F1", palette.muted);
   }
-  function createReceiptPages(receipt) {
+  function createDocumentPages(doc) {
     const pages = [];
     const palette = { green:[0.09,0.31,0.24], ink:[0.12,0.17,0.15], muted:[0.40,0.46,0.43], pale:[0.94,0.97,0.95] };
     const date = new Date().toLocaleDateString("fr-FR");
-    if (receipt.mode === "individual") {
-      const person = receipt.people[0], commands = [];
-      pageHeader(commands, "Reçu individuel", "Établi le " + date, palette);
+    const title = documentLabel(doc.stage, doc.type);
+    if (doc.mode === "individual") {
+      const person = doc.people[0], commands = [];
+      pageHeader(commands, title, "Établi le " + date, palette);
       pdfRect(commands, 42, 586, 511, 111, palette.pale);
       pdfText(commands, 58, 674, 8, "CLIENT", "F2", palette.green);
       pdfText(commands, 58, 651, 14, clippedText(person.name, 46), "F2", palette.ink);
       pdfText(commands, 58, 630, 9, "Téléphone : " + (person.phone || "Non renseigné"), "F1", palette.muted);
       pdfText(commands, 58, 609, 9, "Commande : " + clippedText(person.order || "Non précisée", 65), "F1", palette.muted);
-      pdfText(commands, 58, 564, 9, "Frais de commande", "F1", palette.ink);
-      const orderFee = formatMoney(person.orderFee);
-      pdfText(commands, 535 - estimatedPdfWidth(orderFee, 9), 564, 9, orderFee, "F1", palette.ink);
-      pdfText(commands, 58, 542, 9, "Frais de transport", "F1", palette.ink);
-      const transport = formatMoney(person.amount);
-      pdfText(commands, 535 - estimatedPdfWidth(transport, 9), 542, 9, transport, "F1", palette.ink);
-      pdfLine(commands, 42, 520, 553, 520, [0.86,0.89,0.87], 0.7);
-      pdfRect(commands, 42, 445, 511, 57, [0.92,0.96,0.93]);
-      pdfText(commands, 58, 467, 11, "TOTAL À PAYER", "F2", palette.green);
-      const amount = formatMoney(personTotal(person));
-      pdfText(commands, 535 - estimatedPdfWidth(amount, 17), 464, 17, amount, "F2", palette.green);
-      pageFooter(commands, 0, 1, date, palette);
+      pdfText(commands, 42, 548, 10, stageAmountLabel(doc.stage), "F2", palette.ink);
+      pdfRect(commands, 42, 473, 511, 57, [0.92,0.96,0.93]);
+      pdfText(commands, 58, 495, 11, doc.type === "invoice" ? "MONTANT À PAYER" : "PAIEMENT REÇU", "F2", palette.green);
+      const amount = formatMoney(person.amount);
+      pdfText(commands, 535 - estimatedPdfWidth(amount, 17), 492, 17, amount, "F2", palette.green);
+      pageFooter(commands, 0, 1, date, palette, doc.type);
       pages.push(commands.join("\n"));
       return pages;
     }
 
     const pageSize = 12;
-    const pageCount = Math.ceil(receipt.people.length / pageSize);
-    const groupTotal = receipt.people.reduce((sum, person) => sum + personTotal(person), 0);
+    const pageCount = Math.max(1, Math.ceil(doc.people.length / pageSize));
+    const groupTotal = doc.people.reduce((sum, person) => sum + person.amount, 0);
     for (let pageIndex = 0; pageIndex < pageCount; pageIndex++) {
       const commands = [];
-      pageHeader(commands, "Reçu de groupe", receipt.people.length + " personnes - " + date, palette);
-      const tableTop = 686, headerHeight = 32, rowHeight = 31, x = 42;
-      const widths = [74,86,121,90,75,65];
-      const labels = ["Nom", "Téléphone", "Article", "Frais commande", "Transport", "Total"];
+      pageHeader(commands, title + " de groupe", doc.people.length + " personnes - " + date, palette);
+      const tableTop = 686, headerHeight = 30, rowHeight = 31, x = 42;
+      const widths = [118,94,195,104];
+      const labels = ["Nom", "Téléphone", "Commande", stageAmountLabel(doc.stage)];
       pdfRect(commands, x, tableTop - headerHeight, 511, headerHeight, palette.green);
       let left = x;
       labels.forEach((label, index) => {
-        pdfText(commands, left + 4, tableTop - 20, 6.3, label, "F2", [1,1,1]);
+        pdfText(commands, left + 6, tableTop - 19, index === 3 ? 7 : 7.5, label, "F2", [1,1,1]);
         left += widths[index];
       });
-      const entries = receipt.people.slice(pageIndex * pageSize, (pageIndex + 1) * pageSize);
+      const entries = doc.people.slice(pageIndex * pageSize, (pageIndex + 1) * pageSize);
       entries.forEach((person, rowIndex) => {
         const rowTop = tableTop - headerHeight - rowIndex * rowHeight;
         const rowBottom = rowTop - rowHeight;
         if (rowIndex % 2 === 0) pdfRect(commands, x, rowBottom, 511, rowHeight, palette.pale);
         pdfLine(commands, x, rowBottom, x + 511, rowBottom, [0.86,0.89,0.87], 0.45);
         const values = [
-          clippedText(person.name, 14), clippedText(person.phone || "-", 16),
-          clippedText(person.order || "Non précisée", 22), formatMoney(person.orderFee),
-          formatMoney(person.amount), formatMoney(personTotal(person))
+          clippedText(person.name, 21), clippedText(person.phone || "-", 17),
+          clippedText(person.order || "Non précisée", 34), formatMoney(person.amount)
         ];
         let columnX = x;
         values.forEach((value, columnIndex) => {
-          const moneyColumn = columnIndex >= 3;
-          const size = moneyColumn ? 6.3 : 7.2;
-          const right = moneyColumn;
+          const right = columnIndex === 3;
+          const size = right ? 7.5 : 7.5;
           const textX = right ? columnX + widths[columnIndex] - estimatedPdfWidth(value, size) - 6 : columnX + 6;
-          pdfText(commands, textX, rowBottom + 11, size, value, columnIndex === 0 || columnIndex === 5 ? "F2" : "F1", columnIndex === 5 ? palette.green : palette.ink);
+          pdfText(commands, textX, rowBottom + 11, size, value, columnIndex === 0 || right ? "F2" : "F1", right ? palette.green : palette.ink);
           columnX += widths[columnIndex];
         });
       });
@@ -301,7 +332,7 @@
       } else {
         pdfText(commands, 42, 174, 8, "Suite à la page " + (pageIndex + 2), "F1", palette.muted);
       }
-      pageFooter(commands, pageIndex, pageCount, date, palette);
+      pageFooter(commands, pageIndex, pageCount, date, palette, doc.type);
       pages.push(commands.join("\n"));
     }
     return pages;
@@ -357,31 +388,32 @@
     return new TextEncoder().encode(pdf);
   }
   function downloadPdf() {
-    const receipt = currentReceipt();
-    if (receipt.error) { el.error.textContent = receipt.error; el.error.hidden = false; return; }
+    const doc = currentDocument();
+    if (doc.error) { el.error.textContent = doc.error; el.error.hidden = false; return; }
     el.error.hidden = true;
-    const bytes = buildPdfBytes(createReceiptPages(receipt));
+    const bytes = buildPdfBytes(createDocumentPages(doc));
     const url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
     const link = document.createElement("a");
-    const person = receipt.mode === "individual" ? receipt.people[0] : null;
+    const person = doc.mode === "individual" ? doc.people[0] : null;
     const slug = person ? person.name.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-|-$/g, "") : "groupe";
+    const documentType = doc.type === "invoice" ? "facture" : "recu";
     link.href = url;
-    link.download = "Wendyam-recu-" + (slug || "client") + ".pdf";
+    link.download = "Wendyam-" + documentType + "-" + doc.stage + "-" + (slug || "client") + ".pdf";
     document.body.append(link);
     link.click();
     link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1500);
   }
   function updateErrorAfterAttempt() {
-    const receipt = currentReceipt();
-    el.error.textContent = receipt.error || "";
-    el.error.hidden = !receipt.error;
+    const doc = currentDocument();
+    el.error.textContent = doc.error || "";
+    el.error.hidden = !doc.error;
   }
   function shareClick(event) {
-    const receipt = currentReceipt();
-    if (receipt.error) {
+    const doc = currentDocument();
+    if (doc.error) {
       event.preventDefault();
-      el.error.textContent = receipt.error;
+      el.error.textContent = doc.error;
       el.error.hidden = false;
     }
   }
@@ -397,14 +429,44 @@
     el.error.hidden = true;
     render();
   }));
+  document.querySelectorAll(".stage-button").forEach(button => button.addEventListener("click", () => {
+    state.documentStage = button.dataset.stage;
+    el.error.hidden = true;
+    render();
+  }));
+  document.querySelectorAll(".document-button").forEach(button => button.addEventListener("click", () => {
+    state.documentType = button.dataset.documentType;
+    el.error.hidden = true;
+    render();
+  }));
   el.people.addEventListener("input", event => {
     const input = event.target.closest("[data-field]");
     if (!input) return;
     const card = input.closest("[data-person-id]");
     const person = personById(card.dataset.personId);
+    const oldValue = person[input.dataset.field];
     person[input.dataset.field] = input.value;
+    const articleCheck = card.querySelector('[data-payment="articlePaid"]');
+    const transportCheck = card.querySelector('[data-payment="transportPaid"]');
+    if (input.dataset.field === "articleAmount" && oldValue !== input.value) person.articlePaid = false;
+    if (input.dataset.field === "transportAmount" && oldValue !== input.value) person.transportPaid = false;
+    const articleValue = parseAmount(person.articleAmount), transportValue = parseAmount(person.transportAmount);
+    articleCheck.disabled = articleValue == null || !Number.isFinite(articleValue);
+    transportCheck.disabled = transportValue == null || !Number.isFinite(transportValue);
+    articleCheck.checked = person.articlePaid;
+    transportCheck.checked = person.transportPaid;
     el.error.hidden = true;
     renderPicker();
+    renderActions();
+    persist();
+  });
+  el.people.addEventListener("change", event => {
+    const input = event.target.closest("[data-payment]");
+    if (!input) return;
+    const card = input.closest("[data-person-id]");
+    const person = personById(card.dataset.personId);
+    person[input.dataset.payment] = input.checked;
+    el.error.hidden = true;
     renderActions();
     persist();
   });
@@ -436,6 +498,8 @@
   el.whatsapp.addEventListener("click", shareClick);
   el.clear.addEventListener("click", () => {
     state.receiptMode = "individual";
+    state.documentStage = "articles";
+    state.documentType = "invoice";
     state.people = [makePerson()];
     state.selectedPersonId = state.people[0].id;
     try { localStorage.removeItem(STORAGE_KEY); } catch (_) {}
