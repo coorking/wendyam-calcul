@@ -179,8 +179,9 @@
     const valid = !doc.error;
     const title = documentLabel(state.documentStage, state.documentType);
     const lowerTitle = title.toLocaleLowerCase("fr-FR");
+    const article = state.documentType === "invoice" ? "la " + lowerTitle : "le " + lowerTitle;
     el.pdf.disabled = !valid;
-    el.pdf.textContent = state.receiptMode === "group" ? "Télécharger la " + lowerTitle + " du groupe" : "Télécharger la " + lowerTitle + " en PDF";
+    el.pdf.textContent = state.receiptMode === "group" ? "Télécharger " + article + " du groupe" : "Télécharger " + article + " en PDF";
     el.whatsapp.textContent = state.receiptMode === "group" ? "Partager le groupe sur WhatsApp" : "Partager sur WhatsApp";
     el.whatsapp.classList.toggle("is-disabled", !valid);
     el.whatsapp.setAttribute("aria-disabled", String(!valid));
@@ -249,8 +250,8 @@
   function drawBrandImages(commands) {
     const images = window.WENDYAM_BRAND_IMAGES;
     const logo = images.logo, seal = images.seal;
-    const logoSize = 86, sealSize = 100;
-    commands.push("q " + logoSize + " 0 0 " + logoSize + " 465 735 cm /Logo Do Q");
+    const logoWidth = 136, logoHeight = logoWidth * logo.height / logo.width, sealSize = 100;
+    commands.push("q " + logoWidth + " 0 0 " + logoHeight.toFixed(2) + " 417 739 cm /Logo Do Q");
     commands.push("q " + sealSize + " 0 0 " + sealSize + " 445 47 cm /Seal Do Q");
   }
   function pageHeader(commands, title, subtitle, palette) {
@@ -275,10 +276,10 @@
       const person = doc.people[0], commands = [];
       pageHeader(commands, title, "Établi le " + date, palette);
       pdfRect(commands, 42, 586, 511, 111, palette.pale);
-      pdfText(commands, 58, 674, 8, "CLIENT", "F2", palette.green);
-      pdfText(commands, 58, 651, 14, clippedText(person.name, 46), "F2", palette.ink);
-      pdfText(commands, 58, 630, 9, "Téléphone : " + (person.phone || "Non renseigné"), "F1", palette.muted);
-      pdfText(commands, 58, 609, 9, "Commande : " + clippedText(person.order || "Non précisée", 65), "F1", palette.muted);
+      pdfText(commands, 58, 674, 10, "CLIENT", "F2", palette.green);
+      pdfText(commands, 58, 649, 17, clippedText(person.name, 46), "F2", palette.ink);
+      pdfText(commands, 58, 625, 11.5, "Téléphone : " + (person.phone || "Non renseigné"), "F1", palette.ink);
+      pdfText(commands, 58, 601, 11.5, "Commande : " + clippedText(person.order || "Non précisée", 65), "F1", palette.ink);
       pdfText(commands, 42, 548, 10, stageAmountLabel(doc.stage), "F2", palette.ink);
       pdfRect(commands, 42, 473, 511, 57, [0.92,0.96,0.93]);
       pdfText(commands, 58, 495, 11, doc.type === "invoice" ? "MONTANT À PAYER" : "PAIEMENT REÇU", "F2", palette.green);
@@ -301,7 +302,7 @@
       pdfRect(commands, x, tableTop - headerHeight, 511, headerHeight, palette.green);
       let left = x;
       labels.forEach((label, index) => {
-        pdfText(commands, left + 6, tableTop - 19, index === 3 ? 7 : 7.5, label, "F2", [1,1,1]);
+        pdfText(commands, left + 6, tableTop - 19, index === 3 ? 8 : 8.5, label, "F2", [1,1,1]);
         left += widths[index];
       });
       const entries = doc.people.slice(pageIndex * pageSize, (pageIndex + 1) * pageSize);
@@ -317,7 +318,7 @@
         let columnX = x;
         values.forEach((value, columnIndex) => {
           const right = columnIndex === 3;
-          const size = right ? 7.5 : 7.5;
+          const size = 8.5;
           const textX = right ? columnX + widths[columnIndex] - estimatedPdfWidth(value, size) - 6 : columnX + 6;
           pdfText(commands, textX, rowBottom + 11, size, value, columnIndex === 0 || right ? "F2" : "F1", right ? palette.green : palette.ink);
           columnX += widths[columnIndex];
