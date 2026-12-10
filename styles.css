@@ -80,6 +80,9 @@ h1 { margin: 0; font-size: clamp(26px, 5vw, 32px); line-height: 1.2; letter-spac
 .admin-access-body { display: grid; gap: 10px; padding-top: 12px; }
 .admin-login-form { display: grid; grid-template-columns: 1fr 1fr auto; align-items: end; gap: 10px; }
 .admin-login-form .button { min-height: 43px; }
+.login-recovery-link { grid-column: 1 / -1; justify-self: start; padding: 0; color: var(--green-dark); background: transparent; border: 0; font-size: 12px; font-weight: 700; text-decoration: underline; }
+.login-recovery-link:disabled { opacity: .55; cursor: wait; }
+.admin-login-form .registry-status { grid-column: 1 / -1; }
 .admin-session { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; color: var(--muted); font-size: 13px; }
 .admin-password-setup { flex: 1 1 100%; display: grid; gap: 10px; margin-top: 6px; padding-top: 12px; border-top: 1px solid var(--line); }
 .admin-password-setup[hidden] { display: none; }

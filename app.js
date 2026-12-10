@@ -21,7 +21,8 @@
     picker: $("person-picker"), error: $("form-error"), pdf: $("pdf-download"),
     whatsapp: $("whatsapp-share"), clear: $("clear-form"), hint: $("action-hint"),
     registryStatus: $("registry-status"), loginForm: $("admin-login-form"), email: $("admin-email"),
-    password: $("admin-password"), login: $("admin-login"), session: $("admin-session"),
+    password: $("admin-password"), login: $("admin-login"), forgotPassword: $("admin-forgot-password"),
+    loginStatus: $("admin-login-status"), session: $("admin-session"),
     identity: $("admin-identity"), logout: $("admin-logout"),
     newPassword: $("new-admin-password"), confirmPassword: $("confirm-admin-password"),
     savePassword: $("save-admin-password"), passwordStatus: $("password-setup-status")
@@ -519,6 +520,7 @@
     el.session.hidden = !authUser;
     el.identity.textContent = authUser ? authUser.email + (isWendyamAdmin ? " · Équipe Wendyam" : " · Sans autorisation") : "";
     el.login.disabled = !registryReady;
+    el.forgotPassword.disabled = !registryReady;
     el.email.disabled = !registryReady;
     el.password.disabled = !registryReady;
   }
@@ -583,6 +585,13 @@
       el.error.hidden = false;
     }
   }
+  function authErrorMessage(error) {
+    const message = String(error && error.message || "");
+    if (/invalid login credentials/i.test(message)) return "Adresse e-mail ou mot de passe incorrect. Si tu n’as pas encore choisi de mot de passe, utilise « Mot de passe oublié ? ».";
+    if (/too many requests|rate limit|429/i.test(message)) return "Trop de tentatives ont été faites. Attends un peu avant de réessayer.";
+    if (/failed to fetch|network|fetch/i.test(message)) return "Connexion au service impossible. Vérifie Internet puis réessaie.";
+    return "Connexion impossible. Vérifie l’adresse e-mail et le mot de passe.";
+  }
 
   safeLoad();
   if (!state.people.length) state.people = [makePerson()];
@@ -593,14 +602,47 @@
 
   el.login.addEventListener("click", async () => {
     if (!registryClient) return;
+    el.loginStatus.textContent = "";
+    el.loginStatus.classList.remove("is-error");
     el.login.disabled = true;
     try {
       const { error } = await registryClient.auth.signInWithPassword({ email: el.email.value.trim(), password: el.password.value });
       if (error) throw error;
-    } catch (_) {
-      el.error.textContent = "Connexion impossible. Vérifie l'adresse et le mot de passe.";
-      el.error.hidden = false;
+    } catch (error) {
+      el.loginStatus.textContent = authErrorMessage(error);
+      el.loginStatus.classList.add("is-error");
       el.login.disabled = false;
+    }
+  });
+  el.forgotPassword.addEventListener("click", async () => {
+    if (!registryClient) return;
+    const email = el.email.value.trim();
+    if (!email) {
+      el.loginStatus.textContent = "Saisis d’abord l’adresse e-mail du compte Wendyam.";
+      el.loginStatus.classList.add("is-error");
+      el.email.focus();
+      return;
+    }
+    if (!el.email.checkValidity()) {
+      el.email.reportValidity();
+      return;
+    }
+    el.forgotPassword.disabled = true;
+    el.loginStatus.classList.remove("is-error");
+    el.loginStatus.textContent = "Envoi du lien de réinitialisation…";
+    try {
+      const redirectTo = new URL("set-password.html", new URL("./", window.location.href)).href;
+      const { error } = await registryClient.auth.resetPasswordForEmail(email, { redirectTo });
+      if (error) throw error;
+      el.loginStatus.textContent = "Si cette adresse correspond au compte Wendyam, un lien sera envoyé. Ouvre-le sur ce même appareil pour choisir ton mot de passe.";
+    } catch (error) {
+      const message = String(error && error.message || "");
+      el.loginStatus.textContent = /too many requests|rate limit|429/i.test(message)
+        ? "Trop de demandes ont été envoyées. Attends un peu avant de demander un autre lien."
+        : "Impossible d’envoyer le lien pour le moment. Vérifie Internet et réessaie plus tard.";
+      el.loginStatus.classList.add("is-error");
+    } finally {
+      el.forgotPassword.disabled = !registryReady;
     }
   });
   el.logout.addEventListener("click", async () => {
