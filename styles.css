@@ -12,13 +12,16 @@
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 body { margin: 0; color: var(--ink); background: var(--page); font-size: 15px; line-height: 1.45; }
 button, input, select { font: inherit; }
 button, a, select { -webkit-tap-highlight-color: transparent; }
 button { cursor: pointer; }
 
 .site-header { padding: 16px 22px; background: var(--surface); border-bottom: 1px solid var(--line); }
+.site-header-inner { width: min(100%, 900px); margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .brand { width: min(100%, 760px); margin: 0 auto; display: flex; align-items: center; gap: 14px; color: var(--ink); text-decoration: none; }
+.site-header-inner .brand { width: auto; min-width: 0; margin: 0; }
 .brand-logo { display: block; width: 126px; height: 62px; object-fit: contain; }
 .brand-divider { width: 1px; height: 36px; background: var(--line); }
 .brand-title { font-size: 18px; font-weight: 600; letter-spacing: -.3px; }
@@ -75,20 +78,20 @@ h1 { margin: 0; font-size: clamp(26px, 5vw, 32px); line-height: 1.2; letter-spac
 .clear-button { margin-top: 16px; padding: 5px 0; color: var(--muted); background: transparent; border: 0; font-size: 12px; }
 .clear-button:hover { color: var(--ink); text-decoration: underline; }
 .privacy-note { margin: 9px 0 0; color: #7a857f; font-size: 12px; }
-.admin-access { margin: 0 0 14px; padding: 12px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 9px; }
-.admin-access summary { color: var(--green-dark); cursor: pointer; font-size: 13px; font-weight: 700; }
-.admin-access-body { display: grid; gap: 10px; padding-top: 12px; }
 .admin-login-form { display: grid; grid-template-columns: 1fr 1fr auto; align-items: end; gap: 10px; }
 .admin-login-form .button { min-height: 43px; }
 .login-recovery-link { grid-column: 1 / -1; justify-self: start; padding: 0; color: var(--green-dark); background: transparent; border: 0; font-size: 12px; font-weight: 700; text-decoration: underline; }
 .login-recovery-link:disabled { opacity: .55; cursor: wait; }
 .admin-login-form .registry-status { grid-column: 1 / -1; }
-.admin-session { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; color: var(--muted); font-size: 13px; }
-.admin-password-setup { flex: 1 1 100%; display: grid; gap: 10px; margin-top: 6px; padding-top: 12px; border-top: 1px solid var(--line); }
-.admin-password-setup[hidden] { display: none; }
-.admin-password-setup > p { margin: 0; }
-.admin-password-fields { display: grid; grid-template-columns: 1fr 1fr auto; align-items: end; gap: 10px; }
-.admin-password-fields .button { min-height: 43px; }
+.auth-screen { min-height: 100vh; display: flex; flex-direction: column; }
+.auth-screen .auth-page { width: min(100% - 36px, 480px); flex: 1; display: grid; align-items: center; }
+.auth-card .admin-login-form { grid-template-columns: 1fr; align-items: stretch; }
+.auth-card .admin-login-form .button { min-height: 46px; }
+.auth-card .login-recovery-link, .auth-card .admin-login-form .registry-status { grid-column: 1; }
+.auth-session-panel { display: grid; gap: 12px; }
+.auth-session-panel p { margin: 0; color: var(--muted); overflow-wrap: anywhere; }
+.button-secondary { color: var(--green-dark); background: var(--green-pale); border-color: #c6d9cd; }
+.logout-button { flex: 0 0 auto; padding: 8px 10px; color: var(--green-dark); background: transparent; border: 1px solid #b7cbbf; border-radius: 7px; font-size: 12px; font-weight: 650; }
 .registry-status { margin: 0; color: var(--muted); font-size: 12px; }
 .registry-status.is-error { color: #843b32; }
 .site-footer { display: grid; gap: 7px; padding: 0 18px 24px; color: #77827d; text-align: center; font-size: 12px; }
@@ -121,9 +124,13 @@ button:focus-visible, a:focus-visible, select:focus-visible { outline: 3px solid
   .receipt-form { padding: 15px; border-radius: 10px; }
   .document-controls { grid-template-columns: 1fr; gap: 10px; }
   .admin-login-form { grid-template-columns: 1fr; }
-  .admin-password-fields { grid-template-columns: 1fr; }
   .person-card { padding: 13px; }
   .person-fields { grid-template-columns: 1fr; gap: 10px; }
   .field-order { grid-column: auto; }
   .actions { grid-template-columns: 1fr; gap: 8px; }
+  .site-header-inner { gap: 8px; }
+  .site-header-inner .brand { gap: 7px; }
+  .site-header-inner .brand-logo { width: 84px; height: 46px; }
+  .site-header-inner .brand-title { font-size: 14px; }
+  .logout-button { padding: 7px 8px; }
 }

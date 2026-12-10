@@ -6,54 +6,62 @@
   <meta name="theme-color" content="#f7f8f7">
   <meta name="description" content="Créez les factures et reçus de Wendyam Import Export.">
   <title>Wendyam Factures et reçus</title>
-  <link rel="stylesheet" href="styles.css?v=3">
+  <link rel="stylesheet" href="styles.css?v=4">
   <script src="assets/vendor/supabase.js?v=1" defer></script>
   <script src="assets/vendor/qrcode.min.js?v=1" defer></script>
   <script src="assets/brand-assets.js?v=2" defer></script>
   <script src="backend-config.js?v=1" defer></script>
-  <script src="app.js?v=11" defer></script>
+  <script src="app.js?v=12" defer></script>
 </head>
 <body>
-  <header class="site-header">
-    <a class="brand" href="./" aria-label="Wendyam Factures et reçus, accueil">
-      <img class="brand-logo" src="assets/logo-wendyam.jpg" alt="Wendyam Import Export">
-      <span class="brand-divider" aria-hidden="true"></span>
-      <span class="brand-title">Wendyam <strong>Factures &amp; reçus</strong></span>
-    </a>
-  </header>
+  <div id="auth-gate" class="auth-screen">
+    <header class="site-header">
+      <a class="brand" href="./" aria-label="Wendyam Factures et reçus, accueil">
+        <img class="brand-logo" src="assets/logo-wendyam.jpg" alt="Wendyam Import Export">
+        <span class="brand-divider" aria-hidden="true"></span>
+        <span class="brand-title">Wendyam <strong>Factures &amp; reçus</strong></span>
+      </a>
+    </header>
 
-  <main class="page-shell">
-    <div class="page-heading">
-      <h1>Créer une facture ou un reçu</h1>
-      <p>Facture des articles à la commande, transport à l’arrivée, reçu après paiement.</p>
-    </div>
-
-    <details class="admin-access">
-      <summary>Accès équipe Wendyam</summary>
-      <div class="admin-access-body">
-        <p id="registry-status" class="registry-status" role="status">Vérification anti-fraude non configurée.</p>
-        <div id="admin-login-form" class="admin-login-form">
+    <main class="page-shell auth-page">
+      <section class="auth-card" aria-labelledby="login-title">
+        <h1 id="login-title">Connexion équipe Wendyam</h1>
+        <p>Connecte-toi pour créer les factures et les reçus.</p>
+        <p id="registry-status" class="registry-status" role="status" aria-live="polite">Vérification du compte Wendyam…</p>
+        <div id="admin-login-form" class="admin-login-form" hidden>
           <label class="field"><span>Email Wendyam</span><input id="admin-email" type="email" autocomplete="username" placeholder="nom@wendyam.com"></label>
           <label class="field"><span>Mot de passe</span><input id="admin-password" type="password" autocomplete="current-password"></label>
           <button id="admin-login" class="button button-primary" type="button">Se connecter</button>
           <button id="admin-forgot-password" class="login-recovery-link" type="button">Mot de passe oublié ?</button>
           <p id="admin-login-status" class="registry-status" role="status" aria-live="polite"></p>
         </div>
-        <div id="admin-session" class="admin-session" hidden>
-          <span id="admin-identity"></span>
-          <button id="admin-logout" class="clear-button" type="button">Se déconnecter</button>
-          <div id="admin-password-setup" class="admin-password-setup">
-            <p>Définis ou change ton mot de passe pour les prochaines connexions.</p>
-            <div class="admin-password-fields">
-              <label class="field"><span>Nouveau mot de passe</span><input id="new-admin-password" type="password" autocomplete="new-password" minlength="8"></label>
-              <label class="field"><span>Confirmer le mot de passe</span><input id="confirm-admin-password" type="password" autocomplete="new-password" minlength="8"></label>
-              <button id="save-admin-password" class="button button-primary" type="button">Enregistrer le mot de passe</button>
-            </div>
-            <p id="password-setup-status" class="registry-status" role="status"></p>
-          </div>
+        <div id="auth-session-panel" class="auth-session-panel" hidden>
+          <p id="admin-identity"></p>
+          <button id="admin-gate-logout" class="button button-secondary" type="button">Se déconnecter</button>
         </div>
+      </section>
+    </main>
+
+    <footer class="site-footer"><span>Wendyam Import Export</span></footer>
+  </div>
+
+  <div id="app-shell" hidden>
+    <header class="site-header">
+      <div class="site-header-inner">
+        <a class="brand" href="./" aria-label="Wendyam Factures et reçus, accueil">
+          <img class="brand-logo" src="assets/logo-wendyam.jpg" alt="Wendyam Import Export">
+          <span class="brand-divider" aria-hidden="true"></span>
+          <span class="brand-title">Wendyam <strong>Factures &amp; reçus</strong></span>
+        </a>
+        <button id="admin-logout" class="logout-button" type="button" hidden>Se déconnecter</button>
       </div>
-    </details>
+    </header>
+
+  <main class="page-shell">
+    <div class="page-heading">
+      <h1>Créer une facture ou un reçu</h1>
+      <p>Facture des articles à la commande, transport à l’arrivée, reçu après paiement.</p>
+    </div>
 
     <section class="receipt-form" aria-label="Création de factures et reçus">
       <div class="mode-switch" role="group" aria-label="Format du document">
@@ -103,5 +111,6 @@
     <a href="verifier.html">Vérifier une facture ou un reçu</a>
     <span>Wendyam Import Export</span>
   </footer>
+  </div>
 </body>
 </html>

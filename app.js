@@ -10,22 +10,21 @@
   const registryReady = Boolean(registryClient);
   let authUser = null;
   let isWendyamAdmin = false;
-  let checkingAdmin = false;
+  let checkingAdmin = Boolean(registryReady);
   let authCheckVersion = 0;
   const makeId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
   const makePerson = () => ({ id: makeId(), name: "", phone: "", order: "", articleAmount: "", transportAmount: "", articlePaid: false, transportPaid: false });
   const state = { receiptMode: "individual", selectedPersonId: "", documentStage: "articles", documentType: "invoice", people: [makePerson()] };
   const $ = id => document.getElementById(id);
   const el = {
+    authGate: $("auth-gate"), appShell: $("app-shell"),
     people: $("people-list"), add: $("add-person"), pickerWrap: $("person-picker-wrap"),
     picker: $("person-picker"), error: $("form-error"), pdf: $("pdf-download"),
     whatsapp: $("whatsapp-share"), clear: $("clear-form"), hint: $("action-hint"),
     registryStatus: $("registry-status"), loginForm: $("admin-login-form"), email: $("admin-email"),
     password: $("admin-password"), login: $("admin-login"), forgotPassword: $("admin-forgot-password"),
-    loginStatus: $("admin-login-status"), session: $("admin-session"),
-    identity: $("admin-identity"), logout: $("admin-logout"),
-    newPassword: $("new-admin-password"), confirmPassword: $("confirm-admin-password"),
-    savePassword: $("save-admin-password"), passwordStatus: $("password-setup-status")
+    loginStatus: $("admin-login-status"), sessionPanel: $("auth-session-panel"),
+    identity: $("admin-identity"), logout: $("admin-logout"), gateLogout: $("admin-gate-logout")
   };
 
   function parseAmount(raw) {
@@ -479,7 +478,7 @@
       issued_by: authUser.id
     };
     try {
-      el.registryStatus.textContent = "Enregistrement du document dans le registre Wendyam…";
+      el.hint.textContent = "Enregistrement du document dans le registre Wendyam…";
       const { error } = await registryClient.from("wendyam_documents").insert(record);
       if (error) throw error;
       doc.reference = reference;
@@ -516,13 +515,18 @@
     } else {
       el.registryStatus.textContent = "Compte Wendyam autorisé. Les documents créés seront vérifiables par QR.";
     }
-    el.loginForm.hidden = Boolean(authUser);
-    el.session.hidden = !authUser;
+    const canUseApp = Boolean(registryReady && authUser && isWendyamAdmin && !checkingAdmin);
+    el.authGate.hidden = canUseApp;
+    el.appShell.hidden = !canUseApp;
+    el.loginForm.hidden = Boolean(authUser) || checkingAdmin;
+    el.sessionPanel.hidden = !authUser || checkingAdmin;
     el.identity.textContent = authUser ? authUser.email + (isWendyamAdmin ? " · Équipe Wendyam" : " · Sans autorisation") : "";
-    el.login.disabled = !registryReady;
-    el.forgotPassword.disabled = !registryReady;
-    el.email.disabled = !registryReady;
-    el.password.disabled = !registryReady;
+    el.logout.hidden = !canUseApp;
+    el.gateLogout.hidden = !authUser || checkingAdmin;
+    el.login.disabled = !registryReady || Boolean(authUser) || checkingAdmin;
+    el.forgotPassword.disabled = !registryReady || Boolean(authUser) || checkingAdmin;
+    el.email.disabled = !registryReady || Boolean(authUser) || checkingAdmin;
+    el.password.disabled = !registryReady || Boolean(authUser) || checkingAdmin;
   }
   async function checkAdmin(session) {
     const version = ++authCheckVersion;
@@ -648,30 +652,8 @@
   el.logout.addEventListener("click", async () => {
     if (registryClient) await registryClient.auth.signOut();
   });
-  el.savePassword.addEventListener("click", async () => {
-    if (!registryClient || !authUser) return;
-    const newPassword = el.newPassword.value;
-    if (newPassword.length < 8) {
-      el.passwordStatus.textContent = "Choisis un mot de passe d’au moins 8 caractères.";
-      return;
-    }
-    if (newPassword !== el.confirmPassword.value) {
-      el.passwordStatus.textContent = "Les deux mots de passe ne correspondent pas.";
-      return;
-    }
-    el.savePassword.disabled = true;
-    el.passwordStatus.textContent = "Enregistrement du mot de passe…";
-    try {
-      const { error } = await registryClient.auth.updateUser({ password: newPassword });
-      if (error) throw error;
-      el.newPassword.value = "";
-      el.confirmPassword.value = "";
-      el.passwordStatus.textContent = "Mot de passe enregistré. Tu pourras te reconnecter avec celui-ci.";
-    } catch (_) {
-      el.passwordStatus.textContent = "Impossible d’enregistrer le mot de passe. Vérifie le lien reçu et réessaie.";
-    } finally {
-      el.savePassword.disabled = false;
-    }
+  el.gateLogout.addEventListener("click", async () => {
+    if (registryClient) await registryClient.auth.signOut();
   });
 
   document.querySelectorAll(".mode-button").forEach(button => button.addEventListener("click", () => {
