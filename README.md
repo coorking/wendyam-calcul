@@ -16,6 +16,8 @@ Chaque facture et chaque reçu porte sur une seule étape : articles ou transpor
 
 Les PDF officiels portent un code aléatoire et un QR qui ouvre `verifier.html`. La page de vérification ne montre que le type de document, l'étape, le montant, la date et le statut. Elle ne publie ni nom, ni téléphone, ni détail de commande.
 
+Les bibliothèques de connexion et de QR sont servies depuis `assets/vendor/`; le site n'a donc pas besoin de charger ces scripts depuis un CDN externe. Leurs licences MIT sont incluses dans ce dossier.
+
 La création d'un PDF officiel est désactivée tant que le registre central n'est pas configuré et qu'un compte autorisé Wendyam n'est pas connecté. Cela évite de produire un document qui prétend être vérifiable sans qu'il soit inscrit au registre. WhatsApp peut toujours servir à partager le récapitulatif.
 
 ### Installer le registre Supabase

@@ -426,9 +426,23 @@
     return url.toString();
   }
   function makeQrImage(value) {
-    if (typeof window.QRious !== "function") throw new Error("QR indisponible");
-    const qr = new window.QRious({ value, size: 280, level: "H", foreground: "#102c60", background: "#ffffff" });
-    return { base64: qr.toDataURL("image/jpeg").split(",")[1], width: 280, height: 280 };
+    if (typeof window.QRCode !== "function") throw new Error("QR indisponible");
+    const host = document.createElement("div");
+    host.style.position = "fixed";
+    host.style.left = "-10000px";
+    host.style.top = "0";
+    document.body.append(host);
+    try {
+      new window.QRCode(host, {
+        text: value, width: 280, height: 280, colorDark: "#102c60",
+        colorLight: "#ffffff", correctLevel: window.QRCode.CorrectLevel.H
+      });
+      const canvas = host.querySelector("canvas");
+      if (!canvas) throw new Error("QR canvas indisponible");
+      return { base64: canvas.toDataURL("image/jpeg").split(",")[1], width: 280, height: 280 };
+    } finally {
+      host.remove();
+    }
   }
   async function downloadPdf() {
     const doc = currentDocument();
