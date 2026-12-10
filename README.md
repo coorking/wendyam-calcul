@@ -41,7 +41,8 @@ La création d'un PDF officiel est désactivée tant que le registre central n'e
    };
    ```
 
-6. Publie de nouveau le site. La clé publique peut être incluse dans le site : les règles RLS du schéma interdisent au public de lire ou d'inscrire directement des documents. **Ne mets jamais une clé `service_role` dans ce fichier.**
+6. Dans **Authentication → URL Configuration**, règle **Site URL** sur `https://coorking.github.io/wendyam-calcul/set-password.html` et autorise aussi cette adresse dans **Redirect URLs**. Ajoute également `https://coorking.github.io/wendyam-calcul/` pour le retour à l’outil.
+7. Publie de nouveau le site. La clé publique peut être incluse dans le site : les règles RLS du schéma interdisent au public de lire ou d'inscrire directement des documents. **Ne mets jamais une clé `service_role` dans ce fichier.**
 
 Le [plan gratuit Supabase](https://supabase.com/pricing) est disponible pour démarrer, mais ses projets gratuits peuvent être mis en pause après une semaine sans activité. Pour un service de vérification disponible en continu, surveille l'activité du projet ou choisis une offre qui ne met pas le projet en pause.
 

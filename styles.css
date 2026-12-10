@@ -96,6 +96,14 @@ h1 { margin: 0; font-size: clamp(26px, 5vw, 32px); line-height: 1.2; letter-spac
 .verification-result.verification-invalid { background: #fff4f2; border-color: #ead0cb; }
 .verification-result.verification-invalid h2 { color: #843b32; }
 .verification-row { margin: 5px 0; overflow-wrap: anywhere; font-size: 14px; }
+.auth-page { max-width: 620px; }
+.auth-card { display: grid; gap: 14px; padding: clamp(18px, 4vw, 28px); background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 34px #153d2a0d; }
+.auth-card h1, .auth-card p { margin: 0; }
+.auth-card > p:not(.registry-status) { color: var(--muted); font-size: 14px; line-height: 1.55; }
+.auth-form { display: grid; gap: 12px; }
+.auth-form[hidden], .auth-return[hidden] { display: none; }
+.auth-form .button { width: 100%; }
+.auth-home-link { color: var(--green-dark); font-size: 13px; font-weight: 600; text-align: center; }
 
 button:focus-visible, a:focus-visible, select:focus-visible { outline: 3px solid #176c5555; outline-offset: 2px; }
 
