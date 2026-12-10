@@ -75,7 +75,22 @@ h1 { margin: 0; font-size: clamp(26px, 5vw, 32px); line-height: 1.2; letter-spac
 .clear-button { margin-top: 16px; padding: 5px 0; color: var(--muted); background: transparent; border: 0; font-size: 12px; }
 .clear-button:hover { color: var(--ink); text-decoration: underline; }
 .privacy-note { margin: 9px 0 0; color: #7a857f; font-size: 12px; }
-.site-footer { padding: 0 18px 24px; color: #77827d; text-align: center; font-size: 12px; }
+.admin-access { margin: 0 0 14px; padding: 12px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 9px; }
+.admin-access summary { color: var(--green-dark); cursor: pointer; font-size: 13px; font-weight: 700; }
+.admin-access-body { display: grid; gap: 10px; padding-top: 12px; }
+.admin-login-form { display: grid; grid-template-columns: 1fr 1fr auto; align-items: end; gap: 10px; }
+.admin-login-form .button { min-height: 43px; }
+.admin-session { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; color: var(--muted); font-size: 13px; }
+.registry-status { margin: 0; color: var(--muted); font-size: 12px; }
+.registry-status.is-error { color: #843b32; }
+.site-footer { display: grid; gap: 7px; padding: 0 18px 24px; color: #77827d; text-align: center; font-size: 12px; }
+.site-footer a { color: var(--green-dark); }
+.verification-form { display: grid; gap: 14px; }
+.verification-result { padding: 15px; background: var(--green-pale); border: 1px solid #c6d9cd; border-radius: 8px; }
+.verification-result h2 { margin: 0 0 10px; color: var(--green-dark); font-size: 17px; }
+.verification-result.verification-invalid { background: #fff4f2; border-color: #ead0cb; }
+.verification-result.verification-invalid h2 { color: #843b32; }
+.verification-row { margin: 5px 0; overflow-wrap: anywhere; font-size: 14px; }
 
 button:focus-visible, a:focus-visible, select:focus-visible { outline: 3px solid #176c5555; outline-offset: 2px; }
 
@@ -89,6 +104,7 @@ button:focus-visible, a:focus-visible, select:focus-visible { outline: 3px solid
   .page-heading p { font-size: 13px; }
   .receipt-form { padding: 15px; border-radius: 10px; }
   .document-controls { grid-template-columns: 1fr; gap: 10px; }
+  .admin-login-form { grid-template-columns: 1fr; }
   .person-card { padding: 13px; }
   .person-fields { grid-template-columns: 1fr; gap: 10px; }
   .field-order { grid-column: auto; }

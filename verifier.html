@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f8f7">
+  <meta name="description" content="Vérifiez l’authenticité d’une facture ou d’un reçu Wendyam Import Export.">
+  <title>Vérifier un document Wendyam</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="backend-config.js" defer></script>
+  <script src="verify.js?v=1" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="./" aria-label="Wendyam Factures et reçus, accueil">
+      <img class="brand-logo" src="assets/logo-wendyam.jpg" alt="Wendyam Import Export">
+      <span class="brand-divider" aria-hidden="true"></span>
+      <span class="brand-title">Wendyam <strong>Vérification</strong></span>
+    </a>
+  </header>
+  <main class="page-shell">
+    <div class="page-heading">
+      <h1>Vérifier un document</h1>
+      <p>Scanne le QR code du document ou saisis son code de vérification.</p>
+    </div>
+    <section class="receipt-form verification-form" aria-label="Vérification Wendyam">
+      <label class="field">
+        <span>Code de vérification</span>
+        <input id="verification-code" type="text" autocomplete="off" autocapitalize="characters" placeholder="WEN-…">
+      </label>
+      <button id="verify-document" class="button button-primary" type="button">Vérifier</button>
+      <p id="verification-message" class="registry-status" role="status">Connexion au registre Wendyam…</p>
+      <div id="verification-result" class="verification-result" hidden aria-live="polite"></div>
+    </section>
+  </main>
+  <footer class="site-footer"><a href="./">Retour à Wendyam Factures & reçus</a></footer>
+</body>
+</html>

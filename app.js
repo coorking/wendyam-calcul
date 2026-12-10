@@ -2,6 +2,16 @@
   "use strict";
 
   const STORAGE_KEY = "wendyam-recus-v1";
+  const backendConfig = window.WENDYAM_BACKEND || {};
+  let registryClient = null;
+  if (backendConfig.supabaseUrl && backendConfig.supabaseAnonKey && window.supabase) {
+    try { registryClient = window.supabase.createClient(backendConfig.supabaseUrl, backendConfig.supabaseAnonKey); } catch (_) {}
+  }
+  const registryReady = Boolean(registryClient);
+  let authUser = null;
+  let isWendyamAdmin = false;
+  let checkingAdmin = false;
+  let authCheckVersion = 0;
   const makeId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
   const makePerson = () => ({ id: makeId(), name: "", phone: "", order: "", articleAmount: "", transportAmount: "", articlePaid: false, transportPaid: false });
   const state = { receiptMode: "individual", selectedPersonId: "", documentStage: "articles", documentType: "invoice", people: [makePerson()] };
@@ -9,7 +19,10 @@
   const el = {
     people: $("people-list"), add: $("add-person"), pickerWrap: $("person-picker-wrap"),
     picker: $("person-picker"), error: $("form-error"), pdf: $("pdf-download"),
-    whatsapp: $("whatsapp-share"), clear: $("clear-form"), hint: $("action-hint")
+    whatsapp: $("whatsapp-share"), clear: $("clear-form"), hint: $("action-hint"),
+    registryStatus: $("registry-status"), loginForm: $("admin-login-form"), email: $("admin-email"),
+    password: $("admin-password"), login: $("admin-login"), session: $("admin-session"),
+    identity: $("admin-identity"), logout: $("admin-logout")
   };
 
   function parseAmount(raw) {
@@ -106,7 +119,8 @@
     const input = document.createElement("input");
     input.type = "checkbox";
     input.checked = Boolean(person[key]);
-    input.disabled = parseAmount(person[amountKey]) == null || !Number.isFinite(parseAmount(person[amountKey]));
+    input.disabled = parseAmount(person[amountKey]) == null || !Number.isFinite(parseAmount(person[amountKey])) || !isWendyamAdmin;
+    input.title = isWendyamAdmin ? "" : "Seul un compte autorisé Wendyam peut confirmer un paiement.";
     input.dataset.payment = key;
     const text = document.createElement("span");
     text.textContent = labelText;
@@ -180,12 +194,17 @@
     const title = documentLabel(state.documentStage, state.documentType);
     const lowerTitle = title.toLocaleLowerCase("fr-FR");
     const article = state.documentType === "invoice" ? "la " + lowerTitle : "le " + lowerTitle;
-    el.pdf.disabled = !valid;
+    const canIssuePdf = registryReady && isWendyamAdmin && !checkingAdmin;
+    el.pdf.disabled = !valid || !canIssuePdf;
     el.pdf.textContent = state.receiptMode === "group" ? "Télécharger " + article + " du groupe" : "Télécharger " + article + " en PDF";
     el.whatsapp.textContent = state.receiptMode === "group" ? "Partager le groupe sur WhatsApp" : "Partager sur WhatsApp";
     el.whatsapp.classList.toggle("is-disabled", !valid);
     el.whatsapp.setAttribute("aria-disabled", String(!valid));
-    el.hint.textContent = valid ? "Télécharge le PDF ou partage le récapitulatif sur WhatsApp." : doc.error;
+    el.hint.textContent = !valid ? doc.error : !registryReady
+      ? "Le registre de vérification doit être configuré avant de créer un PDF officiel."
+      : checkingAdmin ? "Vérification des droits Wendyam en cours…"
+      : !isWendyamAdmin ? "Connecte-toi avec un compte autorisé Wendyam pour créer le PDF officiel."
+      : "Télécharge le PDF vérifiable ou partage le récapitulatif sur WhatsApp.";
     if (valid) {
       const person = doc.mode === "individual" ? doc.people[0] : null;
       const digits = person ? person.phone.replace(/\D/g, "") : "";
@@ -254,6 +273,12 @@
     commands.push("q " + logoWidth + " 0 0 " + logoHeight.toFixed(2) + " 417 739 cm /Logo Do Q");
     commands.push("q " + sealSize + " 0 0 " + sealSize + " 445 47 cm /Seal Do Q");
   }
+  function drawVerificationBadge(commands, doc) {
+    commands.push("q 72 0 0 72 42 86 cm /QR Do Q");
+    pdfText(commands, 126, 143, 8.5, "DOCUMENT ENREGISTRE - " + doc.reference, "F2", [0.09,0.31,0.24]);
+    pdfText(commands, 126, 127, 8, "Scanner pour verifier le statut Wendyam", "F1", [0.40,0.46,0.43]);
+    pdfText(commands, 126, 112, 7.5, "Verification : " + doc.verifyUrl, "F1", [0.40,0.46,0.43]);
+  }
   function pageHeader(commands, title, subtitle, palette) {
     pdfText(commands, 42, 793, 9, "WENDYAM IMPORT EXPORT", "F2", palette.green);
     pdfText(commands, 42, 761, 20, title, "F2", palette.ink);
@@ -285,6 +310,7 @@
       pdfText(commands, 58, 495, 11, doc.type === "invoice" ? "MONTANT À PAYER" : "PAIEMENT REÇU", "F2", palette.green);
       const amount = formatMoney(person.amount);
       pdfText(commands, 535 - estimatedPdfWidth(amount, 17), 492, 17, amount, "F2", palette.green);
+      drawVerificationBadge(commands, doc);
       pageFooter(commands, 0, 1, date, palette, doc.type);
       pages.push(commands.join("\n"));
       return pages;
@@ -333,6 +359,7 @@
       } else {
         pdfText(commands, 42, 174, 8, "Suite à la page " + (pageIndex + 2), "F1", palette.muted);
       }
+      drawVerificationBadge(commands, doc);
       pageFooter(commands, pageIndex, pageCount, date, palette, doc.type);
       pages.push(commands.join("\n"));
     }
@@ -350,7 +377,7 @@
       " /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter [/ASCIIHexDecode /DCTDecode] /Length " + (data.length + 1) +
       " >>\nstream\n" + data + ">\nendstream";
   }
-  function buildPdfBytes(pages) {
+  function buildPdfBytes(pages, qrImage) {
     const winAnsi = {128:8364,129:129,130:8218,131:402,132:8222,133:8230,134:8224,135:8225,136:710,137:8240,138:352,139:8249,140:338,141:141,142:381,143:143,144:144,145:8216,146:8217,147:8220,148:8221,149:8226,150:8211,151:8212,152:732,153:8482,154:353,155:8250,156:339,157:157,158:382,159:376};
     const mappings = [];
     for (let code = 0; code < 256; code++) mappings.push("<" + code.toString(16).padStart(2, "0").toUpperCase() + "> <" + (winAnsi[code] == null ? code : winAnsi[code]).toString(16).padStart(4, "0").toUpperCase() + ">");
@@ -363,7 +390,7 @@
       "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding /ToUnicode 5 0 R >>",
       "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding /ToUnicode 5 0 R >>",
       "<< /Length " + cmapText.length + " >>\nstream\n" + cmapText + "\nendstream",
-      imageObject(images.logo), imageObject(images.seal)
+      imageObject(images.logo), imageObject(images.seal), imageObject(qrImage)
     ];
     const kids = [];
     pages.forEach(content => {
@@ -371,7 +398,7 @@
       objects.push("<< /Length " + content.length + " >>\nstream\n" + content + "\nendstream");
       const pageId = objects.length;
       objects.push("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] " +
-        "/Resources << /ProcSet [/PDF /Text /ImageC] /Font << /F1 3 0 R /F2 4 0 R >> /XObject << /Logo 6 0 R /Seal 7 0 R >> >> " +
+        "/Resources << /ProcSet [/PDF /Text /ImageC] /Font << /F1 3 0 R /F2 4 0 R >> /XObject << /Logo 6 0 R /Seal 7 0 R /QR 8 0 R >> >> " +
         "/Contents " + contentId + " 0 R >>");
       kids.push(pageId + " 0 R");
     });
@@ -388,11 +415,59 @@
     pdf += "trailer\n<< /Size " + objects.length + " /Root 1 0 R >>\nstartxref\n" + xref + "\n%%EOF";
     return new TextEncoder().encode(pdf);
   }
-  function downloadPdf() {
+  function makeReference() {
+    const bytes = new Uint8Array(16);
+    window.crypto.getRandomValues(bytes);
+    return "WEN-" + Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("").toUpperCase();
+  }
+  function makeVerificationUrl(reference) {
+    const url = new URL("verifier.html", window.location.href);
+    url.searchParams.set("ref", reference);
+    return url.toString();
+  }
+  function makeQrImage(value) {
+    if (typeof window.QRious !== "function") throw new Error("QR indisponible");
+    const qr = new window.QRious({ value, size: 280, level: "H", foreground: "#102c60", background: "#ffffff" });
+    return { base64: qr.toDataURL("image/jpeg").split(",")[1], width: 280, height: 280 };
+  }
+  async function downloadPdf() {
     const doc = currentDocument();
     if (doc.error) { el.error.textContent = doc.error; el.error.hidden = false; return; }
+    if (!registryReady || !isWendyamAdmin || !registryClient) {
+      el.error.textContent = "Le registre Wendyam doit être configuré et un compte autorisé doit être connecté.";
+      el.error.hidden = false;
+      return;
+    }
     el.error.hidden = true;
-    const bytes = buildPdfBytes(createDocumentPages(doc));
+    el.pdf.disabled = true;
+    const reference = makeReference();
+    const verifyUrl = makeVerificationUrl(reference);
+    let qrImage;
+    try {
+      qrImage = makeQrImage(verifyUrl);
+    } catch (_) {
+      el.error.textContent = "Le QR de vérification ne peut pas être créé. Vérifie la connexion Internet et réessaie.";
+      el.error.hidden = false;
+      renderActions();
+      return;
+    }
+    const record = {
+      reference,
+      document_type: doc.type,
+      stage: doc.stage,
+      mode: doc.mode,
+      amount: doc.people.reduce((sum, person) => sum + person.amount, 0),
+      party_count: doc.people.length,
+      status: doc.type === "receipt" ? "paid" : "to_pay",
+      issued_by: authUser.id
+    };
+    try {
+      el.registryStatus.textContent = "Enregistrement du document dans le registre Wendyam…";
+      const { error } = await registryClient.from("wendyam_documents").insert(record);
+      if (error) throw error;
+      doc.reference = reference;
+      doc.verifyUrl = verifyUrl;
+      const bytes = buildPdfBytes(createDocumentPages(doc), qrImage);
     const url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
     const link = document.createElement("a");
     const person = doc.mode === "individual" ? doc.people[0] : null;
@@ -404,6 +479,80 @@
     link.click();
     link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1500);
+    } catch (_) {
+      el.error.textContent = "Impossible d'enregistrer le document. Aucun PDF officiel n'a été créé. Vérifie la connexion et réessaie.";
+      el.error.hidden = false;
+    } finally {
+      renderActions();
+    }
+  }
+  function renderAdminAccess() {
+    if (!registryReady) {
+      el.registryStatus.textContent = "Registre anti-fraude non configuré : les PDF officiels sont désactivés.";
+      checkingAdmin = false;
+    } else if (checkingAdmin) {
+      el.registryStatus.textContent = "Vérification du compte Wendyam…";
+    } else if (!authUser) {
+      el.registryStatus.textContent = "Connecte-toi pour créer et enregistrer les factures et reçus.";
+    } else if (!isWendyamAdmin) {
+      el.registryStatus.textContent = "Ce compte n'est pas autorisé à émettre des documents Wendyam.";
+    } else {
+      el.registryStatus.textContent = "Compte Wendyam autorisé. Les documents créés seront vérifiables par QR.";
+    }
+    el.loginForm.hidden = Boolean(authUser);
+    el.session.hidden = !authUser;
+    el.identity.textContent = authUser ? authUser.email + (isWendyamAdmin ? " · Équipe Wendyam" : " · Sans autorisation") : "";
+    el.login.disabled = !registryReady;
+    el.email.disabled = !registryReady;
+    el.password.disabled = !registryReady;
+  }
+  async function checkAdmin(session) {
+    const version = ++authCheckVersion;
+    authUser = session && session.user ? session.user : null;
+    isWendyamAdmin = false;
+    checkingAdmin = Boolean(authUser && registryReady);
+    renderAdminAccess();
+    renderPeople();
+    renderActions();
+    if (authUser && registryClient) {
+      try {
+        const { data, error } = await registryClient.from("wendyam_admins").select("user_id").eq("user_id", authUser.id).maybeSingle();
+        if (error) throw error;
+        isWendyamAdmin = Boolean(data);
+      } catch (_) {
+        isWendyamAdmin = false;
+      }
+    }
+    if (version !== authCheckVersion) return;
+    checkingAdmin = false;
+    renderAdminAccess();
+    renderPeople();
+    renderActions();
+  }
+  async function initializeRegistry() {
+    if (!registryClient) {
+      renderAdminAccess();
+      renderPeople();
+      renderActions();
+      return;
+    }
+    renderAdminAccess();
+    renderPeople();
+    renderActions();
+    try {
+      const { data } = await registryClient.auth.getSession();
+      await checkAdmin(data && data.session);
+    } catch (_) {
+      authUser = null;
+      isWendyamAdmin = false;
+      checkingAdmin = false;
+      renderAdminAccess();
+      renderPeople();
+      renderActions();
+    }
+    registryClient.auth.onAuthStateChange((_event, session) => {
+      Promise.resolve().then(() => checkAdmin(session));
+    });
   }
   function updateErrorAfterAttempt() {
     const doc = currentDocument();
@@ -424,6 +573,23 @@
   if (!state.people.some(person => person.id === state.selectedPersonId)) state.selectedPersonId = state.people[0].id;
   renderPeople();
   render();
+  initializeRegistry();
+
+  el.login.addEventListener("click", async () => {
+    if (!registryClient) return;
+    el.login.disabled = true;
+    try {
+      const { error } = await registryClient.auth.signInWithPassword({ email: el.email.value.trim(), password: el.password.value });
+      if (error) throw error;
+    } catch (_) {
+      el.error.textContent = "Connexion impossible. Vérifie l'adresse et le mot de passe.";
+      el.error.hidden = false;
+      el.login.disabled = false;
+    }
+  });
+  el.logout.addEventListener("click", async () => {
+    if (registryClient) await registryClient.auth.signOut();
+  });
 
   document.querySelectorAll(".mode-button").forEach(button => button.addEventListener("click", () => {
     state.receiptMode = button.dataset.mode;
@@ -464,6 +630,12 @@
   el.people.addEventListener("change", event => {
     const input = event.target.closest("[data-payment]");
     if (!input) return;
+    if (!isWendyamAdmin) {
+      input.checked = false;
+      el.error.textContent = "Seul un compte autorisé Wendyam peut confirmer un paiement.";
+      el.error.hidden = false;
+      return;
+    }
     const card = input.closest("[data-person-id]");
     const person = personById(card.dataset.personId);
     person[input.dataset.payment] = input.checked;
