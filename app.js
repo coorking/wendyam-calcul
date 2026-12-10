@@ -22,7 +22,9 @@
     whatsapp: $("whatsapp-share"), clear: $("clear-form"), hint: $("action-hint"),
     registryStatus: $("registry-status"), loginForm: $("admin-login-form"), email: $("admin-email"),
     password: $("admin-password"), login: $("admin-login"), session: $("admin-session"),
-    identity: $("admin-identity"), logout: $("admin-logout")
+    identity: $("admin-identity"), logout: $("admin-logout"),
+    newPassword: $("new-admin-password"), confirmPassword: $("confirm-admin-password"),
+    savePassword: $("save-admin-password"), passwordStatus: $("password-setup-status")
   };
 
   function parseAmount(raw) {
@@ -603,6 +605,31 @@
   });
   el.logout.addEventListener("click", async () => {
     if (registryClient) await registryClient.auth.signOut();
+  });
+  el.savePassword.addEventListener("click", async () => {
+    if (!registryClient || !authUser) return;
+    const newPassword = el.newPassword.value;
+    if (newPassword.length < 8) {
+      el.passwordStatus.textContent = "Choisis un mot de passe d’au moins 8 caractères.";
+      return;
+    }
+    if (newPassword !== el.confirmPassword.value) {
+      el.passwordStatus.textContent = "Les deux mots de passe ne correspondent pas.";
+      return;
+    }
+    el.savePassword.disabled = true;
+    el.passwordStatus.textContent = "Enregistrement du mot de passe…";
+    try {
+      const { error } = await registryClient.auth.updateUser({ password: newPassword });
+      if (error) throw error;
+      el.newPassword.value = "";
+      el.confirmPassword.value = "";
+      el.passwordStatus.textContent = "Mot de passe enregistré. Tu pourras te reconnecter avec celui-ci.";
+    } catch (_) {
+      el.passwordStatus.textContent = "Impossible d’enregistrer le mot de passe. Vérifie le lien reçu et réessaie.";
+    } finally {
+      el.savePassword.disabled = false;
+    }
   });
 
   document.querySelectorAll(".mode-button").forEach(button => button.addEventListener("click", () => {

@@ -6,12 +6,12 @@
   <meta name="theme-color" content="#f7f8f7">
   <meta name="description" content="Créez les factures et reçus de Wendyam Import Export.">
   <title>Wendyam Factures et reçus</title>
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=2">
   <script src="assets/vendor/supabase.js?v=1" defer></script>
   <script src="assets/vendor/qrcode.min.js?v=1" defer></script>
   <script src="assets/brand-assets.js?v=2" defer></script>
   <script src="backend-config.js?v=1" defer></script>
-  <script src="app.js?v=9" defer></script>
+  <script src="app.js?v=10" defer></script>
 </head>
 <body>
   <header class="site-header">
@@ -40,6 +40,15 @@
         <div id="admin-session" class="admin-session" hidden>
           <span id="admin-identity"></span>
           <button id="admin-logout" class="clear-button" type="button">Se déconnecter</button>
+          <div id="admin-password-setup" class="admin-password-setup">
+            <p>Définis ou change ton mot de passe pour les prochaines connexions.</p>
+            <div class="admin-password-fields">
+              <label class="field"><span>Nouveau mot de passe</span><input id="new-admin-password" type="password" autocomplete="new-password" minlength="8"></label>
+              <label class="field"><span>Confirmer le mot de passe</span><input id="confirm-admin-password" type="password" autocomplete="new-password" minlength="8"></label>
+              <button id="save-admin-password" class="button button-primary" type="button">Enregistrer le mot de passe</button>
+            </div>
+            <p id="password-setup-status" class="registry-status" role="status"></p>
+          </div>
         </div>
       </div>
     </details>
